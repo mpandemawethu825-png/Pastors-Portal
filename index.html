@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCPMS Pro | Cape Conference Pastor Management System</title>
+    
+    <!-- Enterprise Dependencies -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cape: {
+                            blue: '#003366',
+                            gold: '#D4AF37',
+                            slate: '#0f172a',
+                            accent: '#0284c7',
+                            emerald: '#059669',
+                            rose: '#e11d48',
+                            amber: '#d97706'
+                        }
+                    },
+                    spacing: { 'sidebar': '288px' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        :root {
+            --sidebar-width: 288px;
+            --header-height: 64px;
+        }
+
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden;
+            user-select: none; /* Prevent text selection during drag-resizing */
+        }
+
+        /* Resizable Sidebar Logic */
+        #main-layout {
+            display: grid;
+            grid-template-columns: var(--sidebar-width) 4px 1fr;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #sidebar-resizer {
+            cursor: col-resize;
+            transition: background 0.2s;
+        }
+        #sidebar-resizer:hover, .resizing #sidebar-resizer {
+            background: #0284c7;
+        }
+
+        /* Glassmorphism & UI Components */
+        .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); }
+        .dark .glass { background: rgba(15, 23, 42, 0.95); }
+        
+        .nav-active { 
+            background: linear-gradient(to right, #003366, #0284c7); 
+            color: white !important; 
+            box-shadow: 0 4px 12px rgba(0, 51, 102, 0.2);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
+
+        /* Dashboard Widget Draggable */
+        .widget-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .widget-card:active { cursor: grabbing; scale: 0.98; }
+
+        /* Focus Mode Classes */
+        .focus-mode #sidebar, .focus-mode #sidebar-resizer { display: none !important; }
+        .focus-mode #main-layout { grid-template-columns: 1fr !important; }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Table Resizing */
+        th { position: relative; }
+        .col-resizer {
+            position: absolute; right: 0; top: 0; width: 4px; height: 100%;
+            cursor: col-resize;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+
+    <div id="main-layout">
+        <!-- COLLAPSIBLE SIDEBAR -->
+        <aside id="sidebar" class="bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden relative">
+            <div class="p-6 flex items-center justify-between">
+                <div id="logo-container" class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-cape-blue rounded-xl flex items-center justify-center text-white shadow-lg">
+                        <i class="fas fa-shield-cross"></i>
+                    </div>
+                    <div class="sidebar-text">
+                        <h1 class="text-xl font-black tracking-tighter leading-none">CCPMS <span class="text-[10px] text-cape-accent font-bold">PRO</span></h1>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Cape Conference</p>
+                    </div>
+                </div>
+                <button onclick="ui.toggleSidebarCollapse()" class="text-slate-400 hover:text-cape-blue transition">
+                    <i class="fas fa-bars-staggered"></i>
+                </button>
+            </div>
+
+            <nav id="nav-scroll" class="flex-1 overflow-y-auto px-4 space-y-1 custom-scrollbar">
+                <p class="sidebar-text px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">General</p>
+                <button onclick="router.navigate('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-chart-line w-5 text-center"></i> <span class="sidebar-text">Dashboard</span>
+                </button>
+                <button onclick="router.navigate('churches')" id="nav-churches" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-church w-5 text-center"></i> <span class="sidebar-text">Churches</span>
+                </button>
+                <button onclick="router.navigate('members')" id="nav-members" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-users w-5 text-center"></i> <span class="sidebar-text">Members</span>
+                </button>
+
+                <p class="sidebar-text px-4 py-2 mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Shepherding</p>
+                <button onclick="router.navigate('evangelism')" id="nav-evangelism" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-fire-flame-curved w-5 text-center"></i> <span class="sidebar-text">Evangelism</span>
+                </button>
+                <button onclick="router.navigate('care')" id="nav-care" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-heart w-5 text-center"></i> <span class="sidebar-text">Member Care</span>
+                </button>
+                
+                <p class="sidebar-text px-4 py-2 mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Admin</p>
+                <button onclick="router.navigate('treasury')" id="nav-treasury" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-wallet w-5 text-center"></i> <span class="sidebar-text">ZAR Treasury</span>
+                </button>
+                <button onclick="router.navigate('reports')" id="nav-reports" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all">
+                    <i class="fas fa-file-invoice w-5 text-center"></i> <span class="sidebar-text">Reporting</span>
+                </button>
+                <button onclick="router.navigate('trash')" id="nav-trash" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all hover:text-cape-rose">
+                    <i class="fas fa-trash-can w-5 text-center"></i> <span class="sidebar-text">Recycle Bin</span>
+                </button>
+            </nav>
+
+            <div class="p-4 border-t border-slate-200 dark:border-slate-800">
+                <div id="user-pill" class="flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                    <div class="w-10 h-10 rounded-full bg-cape-blue text-white flex items-center justify-center font-bold text-xs">PK</div>
+                    <div class="sidebar-text flex-1 overflow-hidden">
+                        <p class="text-xs font-bold truncate">Pr. Sipho Khumalo</p>
+                        <p class="text-[9px] text-slate-400 font-bold uppercase truncate">Athlone District</p>
+                    </div>
+                    <button onclick="ui.toggleTheme()" class="sidebar-text text-slate-400 hover:text-cape-blue"><i class="fas fa-circle-half-stroke"></i></button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- RESIZER BAR -->
+        <div id="sidebar-resizer" class="bg-slate-200 dark:bg-slate-800"></div>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex flex-col min-w-0 bg-slate-100 dark:bg-slate-950 overflow-hidden">
+            <!-- TOPBAR -->
+            <header class="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-8 z-20">
+                <div class="flex items-center gap-6">
+                    <h2 id="view-title" class="text-xl font-extrabold text-slate-800 dark:text-white">Dashboard</h2>
+                    <div class="flex gap-1">
+                        <button onclick="ui.setWorkspace('default')" class="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-[9px] font-bold rounded hover:bg-cape-blue hover:text-white uppercase transition">Standard</button>
+                        <button onclick="ui.setWorkspace('focus')" class="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-[9px] font-bold rounded hover:bg-cape-blue hover:text-white uppercase transition">Focus</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <div class="relative group hidden md:block">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="global-search" oninput="ui.handleGlobalSearch()" placeholder="Search District (Ctrl+K)" class="bg-slate-100 dark:bg-slate-800 border-none rounded-full py-1.5 pl-10 pr-4 text-sm w-72 focus:ring-2 focus:ring-cape-blue outline-none transition-all">
+                        <div id="search-results" class="hidden absolute top-full right-0 mt-2 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden"></div>
+                    </div>
+                    <button class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-cape-blue transition">
+                        <i class="fas fa-history"></i>
+                    </button>
+                    <button onclick="ui.showSettings()" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-cape-blue transition">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- DYNAMIC CONTENT ROOT -->
+            <div id="content-root" class="flex-1 overflow-y-auto p-4 lg:p-8 custom-scrollbar relative">
+                <!-- Content Injected via Renderer -->
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL OVERLAY -->
+    <div id="modal-container" class="hidden fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl p-8 shadow-2xl fade-in overflow-hidden max-h-[90vh] flex flex-col"></div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-[110] flex flex-col gap-3"></div>
+
+    <script>
+        // --- DATA ARCHITECTURE (DATABASE) ---
+        const ZAR = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
+        
+        let db = {
+            district: "Cape District 4 (Athlone)",
+            churches: [
+                { id: 'C1', name: 'Athlone Central', members: 450, tithe: 450000, status: 'Healthy', healthScore: 92, region: 'Region A' },
+                { id: 'C2', name: 'Heideveld Group', members: 85, tithe: 82000, status: 'Attention', healthScore: 65, region: 'Region A' },
+                { id: 'C3', name: 'Gugulethu Company', members: 120, tithe: 145000, status: 'Healthy', healthScore: 88, region: 'Region B' }
+            ],
+            members: [
+                { id: 'M1', name: 'Zolani Mati', church: 'Athlone Central', status: 'Active', titheYTD: 12000, phone: '082 111 2233', lastVisit: '2024-05-10' },
+                { id: 'M2', name: 'Sarah Williams', church: 'Heideveld Group', status: 'Absent', titheYTD: 0, phone: '071 444 5566', lastVisit: '2024-02-15' },
+                { id: 'M3', name: 'Peter Jacobs', church: 'Athlone Central', status: 'Active', titheYTD: 8500, phone: '065 222 3311', lastVisit: '2024-06-01' }
+            ],
+            trash: [],
+            audit: [],
+            uiState: {
+                sidebarWidth: 288,
+                isCollapsed: false,
+                isDark: false,
+                workspace: 'default'
+            }
+        };
+
+        // --- CORE SYSTEM CONTROLLER ---
+        const sys = {
+            init() {
+                const saved = localStorage.getItem('ccpms_pro_v2_db');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    db = { ...db, ...parsed };
+                }
+                
+                this.applyLayout();
+                this.initResizing();
+                router.navigate('dashboard');
+                
+                // Shortcut Listener
+                window.addEventListener('keydown', (e) => {
+                    if (e.ctrlKey && e.key === 'k') { e.preventDefault(); document.getElementById('global-search').focus(); }
+                });
+            },
+
+            save() {
+                localStorage.setItem('ccpms_pro_v2_db', JSON.stringify(db));
+            },
+
+            log(action, module, details) {
+                db.audit.unshift({
+                    id: Date.now(),
+                    timestamp: new Date().toLocaleString(),
+                    user: "Pr. Sipho",
+                    action, module, details
+                });
+                this.save();
+            },
+
+            applyLayout() {
+                document.documentElement.style.setProperty('--sidebar-width', db.uiState.isCollapsed ? '80px' : `${db.uiState.sidebarWidth}px`);
+                if (db.uiState.isDark) document.documentElement.classList.add('dark');
+                if (db.uiState.workspace === 'focus') document.body.classList.add('focus-mode');
+                
+                const sidebarTexts = document.querySelectorAll('.sidebar-text');
+                sidebarTexts.forEach(el => el.style.display = db.uiState.isCollapsed ? 'none' : 'block');
+            },
+
+            initResizing() {
+                const resizer = document.getElementById('sidebar-resizer');
+                const main = document.getElementById('main-layout');
+                
+                resizer.addEventListener('mousedown', (e) => {
+                    document.body.classList.add('resizing');
+                    const moveHandler = (moveEvent) => {
+                        let newWidth = moveEvent.clientX;
+                        if (newWidth > 180 && newWidth < 500) {
+                            db.uiState.sidebarWidth = newWidth;
+                            db.uiState.isCollapsed = false;
+                            this.applyLayout();
+                        }
+                    };
+                    const stopHandler = () => {
+                        document.body.classList.remove('resizing');
+                        window.removeEventListener('mousemove', moveHandler);
+                        window.removeEventListener('mouseup', stopHandler);
+                        this.save();
+                    };
+                    window.addEventListener('mousemove', moveHandler);
+                    window.addEventListener('mouseup', stopHandler);
+                });
+            }
+        };
+
+        // --- UI ACTIONS & REUSABLES ---
+        const ui = {
+            toggleSidebarCollapse() {
+                db.uiState.isCollapsed = !db.uiState.isCollapsed;
+                sys.applyLayout();
+                sys.save();
+            },
+            toggleTheme() {
+                db.uiState.isDark = !db.uiState.isDark;
+                sys.applyLayout();
+                sys.save();
+            },
+            setWorkspace(mode) {
+                db.uiState.workspace = mode;
+                document.body.classList.toggle('focus-mode', mode === 'focus');
+                sys.save();
+                this.notify(`Switched to ${mode.toUpperCase()} Workspace`);
+            },
+            notify(msg, type = 'success') {
+                const toast = document.createElement('div');
+                toast.className = `px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 fade-in glass border-l-4 ${type === 'success' ? 'border-emerald-500' : 'border-cape-rose'}`;
+                toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle text-emerald-500' : 'fa-triangle-exclamation text-cape-rose'}"></i> <span class="text-xs font-bold">${msg}</span>`;
+                document.getElementById('toast-container').appendChild(toast);
+                setTimeout(() => toast.remove(), 4000);
+            },
+            showModal(title, html) {
+                const container = document.getElementById('modal-container');
+                const content = document.getElementById('modal-content');
+                content.innerHTML = `
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-black">${title}</h3>
+                        <button onclick="ui.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:text-cape-rose transition"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto custom-scrollbar">${html}</div>
+                `;
+                container.classList.remove('hidden');
+                container.classList.add('flex');
+            },
+            closeModal() {
+                document.getElementById('modal-container').classList.add('hidden');
+                document.getElementById('modal-container').classList.remove('flex');
+            }
+        };
+
+        // --- ROUTING & RENDERER ---
+        const router = {
+            navigate(view) {
+                const root = document.getElementById('content-root');
+                document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('nav-active'));
+                const nav = document.getElementById(`nav-${view}`);
+                if (nav) nav.classList.add('nav-active');
+
+                document.getElementById('view-title').innerText = view.charAt(0).toUpperCase() + view.slice(1);
+                
+                root.innerHTML = `<div class="flex items-center justify-center p-20"><i class="fas fa-circle-notch fa-spin text-3xl text-cape-blue"></i></div>`;
+                
+                setTimeout(() => {
+                    switch(view) {
+                        case 'dashboard': renderer.dashboard(root); break;
+                        case 'members': renderer.members(root); break;
+                        case 'churches': renderer.churches(root); break;
+                        case 'trash': renderer.trash(root); break;
+                        case 'treasury': renderer.treasury(root); break;
+                        default: renderer.placeholder(root, view); break;
+                    }
+                }, 100);
+            }
+        };
+
+        const renderer = {
+            placeholder(root, name) {
+                root.innerHTML = `
+                    <div class="flex flex-col items-center justify-center p-20 text-center fade-in">
+                        <div class="w-24 h-24 bg-slate-200 dark:bg-slate-900 text-slate-400 rounded-full flex items-center justify-center text-4xl mb-6"><i class="fas fa-layer-group"></i></div>
+                        <h2 class="text-2xl font-black mb-2">${name} Module</h2>
+                        <p class="text-slate-500 max-w-sm">This module is part of the standard district deployment. Contact Cape Conference IT if features are missing.</p>
+                    </div>
+                `;
+            },
+
+            dashboard(root) {
+                const totalM = db.members.length;
+                const totalT = db.churches.reduce((a,b) => a + b.tithe, 0);
+                
+                root.innerHTML = `
+                    <div class="fade-in space-y-8 pb-20">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h1 class="text-3xl font-black">District Overview</h1>
+                                <p class="text-slate-500 font-medium">Monitoring ${db.district}</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="ui.notify('Report Generated')" class="px-4 py-2 glass border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold uppercase"><i class="fas fa-file-pdf mr-2 text-cape-rose"></i> PDF Summary</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            ${this.statCard('District Members', totalM, 'fas fa-users', 'bg-blue-500')}
+                            ${this.statCard('ZAR Tithe YTD', ZAR.format(totalT), 'fas fa-money-bill-wave', 'bg-emerald-500')}
+                            ${this.statCard('Bible Studies', '42', 'fas fa-book-bible', 'bg-amber-500')}
+                            ${this.statCard('Health Index', '84%', 'fas fa-heart-pulse', 'bg-cape-rose')}
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <!-- Church Health -->
+                            <div class="lg:col-span-2 glass p-8 rounded-3xl border border-slate-200 dark:border-slate-800">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h3 class="font-bold uppercase tracking-widest text-slate-400 text-xs">Congregation Vitality</h3>
+                                    <button class="text-cape-blue text-xs font-bold">Compare All</button>
+                                </div>
+                                <div class="space-y-6">
+                                    ${db.churches.map(c => `
+                                        <div class="group relative">
+                                            <div class="flex justify-between items-end mb-2">
+                                                <div>
+                                                    <p class="text-sm font-black">${c.name}</p>
+                                                    <p class="text-[10px] text-slate-400 font-bold uppercase">${c.region}</p>
+                                                </div>
+                                                <span class="text-xs font-black text-cape-blue">${c.healthScore}%</span>
+                                            </div>
+                                            <div class="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                <div class="h-full bg-cape-blue opacity-80" style="width: ${c.healthScore}%"></div>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Audit/Action Log -->
+                            <div class="glass p-6 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
+                                <h3 class="font-bold text-xs uppercase tracking-widest text-slate-400 mb-4">Pastoral Audit Trail</h3>
+                                <div class="flex-1 space-y-4 overflow-y-auto custom-scrollbar pr-2">
+                                    ${db.audit.length ? db.audit.slice(0, 8).map(log => `
+                                        <div class="flex gap-3 text-[11px] pb-3 border-b dark:border-slate-800 last:border-0">
+                                            <div class="w-6 h-6 rounded bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0"><i class="fas fa-edit text-cape-accent"></i></div>
+                                            <div>
+                                                <p class="font-bold leading-tight">${log.action} in ${log.module}</p>
+                                                <p class="text-slate-400 mt-1">${log.timestamp}</p>
+                                            </div>
+                                        </div>
+                                    `).join('') : '<p class="text-xs text-slate-400 italic">No recent actions recorded.</p>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+
+            statCard(label, val, icon, color) {
+                return `
+                    <div class="widget-card glass p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
+                        <div class="absolute -right-4 -top-4 w-20 h-20 ${color} opacity-5 rounded-full group-hover:scale-150 transition-all duration-700"></div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-10 h-10 ${color} text-white rounded-xl flex items-center justify-center shadow-lg"><i class="${icon}"></i></div>
+                        </div>
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">${label}</p>
+                        <p class="text-xl font-black mt-1">${val}</p>
+                    </div>
+                `;
+            },
+
+            members(root) {
+                root.innerHTML = `
+                    <div class="fade-in space-y-6">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h2 class="text-2xl font-black">Member Registry</h2>
+                                <p class="text-sm text-slate-500 font-medium">District-wide Shepherding List</p>
+                            </div>
+                            <button onclick="actions.showAddMember()" class="px-6 py-2 bg-cape-blue text-white rounded-xl text-sm font-bold shadow-lg">New Soul Entry</button>
+                        </div>
+
+                        <div class="glass rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-b dark:border-slate-800 flex gap-4">
+                                <input type="text" placeholder="Quick filter..." class="flex-1 bg-white dark:bg-slate-800 text-sm border-none rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-cape-blue">
+                                <button class="px-4 py-2 text-xs font-bold glass rounded-xl"><i class="fas fa-file-csv"></i></button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm">
+                                    <thead class="bg-slate-50 dark:bg-slate-800/50 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                        <tr>
+                                            <th class="p-6">Member Name</th>
+                                            <th class="p-6">Status</th>
+                                            <th class="p-6">Church</th>
+                                            <th class="p-6">Last Contact</th>
+                                            <th class="p-6 text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                        ${db.members.map(m => `
+                                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                                                <td class="p-6 font-bold">${m.name}</td>
+                                                <td class="p-6">
+                                                    <span class="px-2 py-1 rounded-full text-[9px] font-black uppercase ${m.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${m.status}</span>
+                                                </td>
+                                                <td class="p-6 font-medium text-slate-500">${m.church}</td>
+                                                <td class="p-6 text-xs text-slate-400">${m.lastVisit}</td>
+                                                <td class="p-6 text-right space-x-2">
+                                                    <button onclick="actions.editMember('${m.id}')" class="text-cape-accent hover:scale-110 transition"><i class="fas fa-edit"></i></button>
+                                                    <button onclick="actions.softDelete('members', '${m.id}')" class="text-cape-rose hover:scale-110 transition"><i class="fas fa-trash-can"></i></button>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+
+            trash(root) {
+                root.innerHTML = `
+                    <div class="fade-in space-y-6">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h2 class="text-2xl font-black">Recycle Bin</h2>
+                                <p class="text-sm text-slate-500 font-medium">Review and restore soft-deleted records.</p>
+                            </div>
+                            <button onclick="actions.emptyTrash()" class="px-6 py-2 bg-cape-rose text-white rounded-xl text-sm font-bold shadow-lg">Empty Bin</button>
+                        </div>
+
+                        <div class="glass rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-slate-50 dark:bg-slate-800/50 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                    <tr>
+                                        <th class="p-6">Type</th>
+                                        <th class="p-6">Identifier</th>
+                                        <th class="p-6">Deleted At</th>
+                                        <th class="p-6 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                    ${db.trash.length ? db.trash.map(t => `
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                                            <td class="p-6 font-black uppercase text-[10px] text-slate-400">${t.type}</td>
+                                            <td class="p-6 font-bold">${t.data.name}</td>
+                                            <td class="p-6 text-xs text-slate-400">${new Date(t.id).toLocaleString()}</td>
+                                            <td class="p-6 text-right space-x-3">
+                                                <button onclick="actions.restore('${t.id}')" class="text-emerald-500 font-bold text-xs uppercase"><i class="fas fa-rotate-left mr-1"></i> Restore</button>
+                                                <button onclick="actions.purge('${t.id}')" class="text-cape-rose font-bold text-xs uppercase"><i class="fas fa-fire mr-1"></i> Purge</button>
+                                            </td>
+                                        </tr>
+                                    `).join('') : `<tr><td colspan="4" class="p-20 text-center text-slate-400 italic">Recycle bin is empty.</td></tr>`}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            },
+
+            treasury(root) {
+                root.innerHTML = `
+                    <div class="fade-in space-y-8">
+                        <div>
+                            <h2 class="text-2xl font-black">District Treasury (ZAR)</h2>
+                            <p class="text-sm text-slate-500">Cape Conference Financial Oversight</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="glass p-8 rounded-3xl border-l-4 border-l-emerald-500 shadow-sm">
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Total Remittance</p>
+                                <p class="text-4xl font-black">${ZAR.format(db.churches.reduce((a,b)=>a+b.tithe,0))}</p>
+                            </div>
+                            <div class="glass p-8 rounded-3xl border-l-4 border-l-cape-blue shadow-sm">
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Trust Funds Balance</p>
+                                <p class="text-4xl font-black">R 89,200</p>
+                            </div>
+                            <div class="glass p-8 rounded-3xl border-l-4 border-l-amber-500 shadow-sm">
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Stewardship Growth</p>
+                                <p class="text-4xl font-black text-emerald-600">+12%</p>
+                            </div>
+                        </div>
+
+                        <div class="glass rounded-3xl p-8 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                            <h3 class="font-bold mb-6">Congregational Performance</h3>
+                            <div class="space-y-4">
+                                ${db.churches.map(c => `
+                                    <div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                                        <div class="font-bold">${c.name}</div>
+                                        <div class="font-mono text-emerald-600 font-bold">${ZAR.format(c.tithe)}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+
+            churches(root) {
+                root.innerHTML = `
+                    <div class="fade-in space-y-6">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h2 class="text-2xl font-black">District Congregations</h2>
+                                <p class="text-sm text-slate-500 font-medium">Profiles & Vital Statistics</p>
+                            </div>
+                            <button class="px-6 py-2 bg-cape-blue text-white rounded-xl text-sm font-bold shadow-lg">Register Church</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            ${db.churches.map(c => `
+                                <div class="glass p-6 rounded-3xl border border-slate-200 dark:border-slate-800 group hover:border-cape-blue transition-all cursor-pointer">
+                                    <div class="flex justify-between items-start mb-6">
+                                        <div class="w-14 h-14 bg-cape-blue/10 text-cape-blue rounded-2xl flex items-center justify-center text-xl font-black group-hover:scale-110 transition">
+                                            ${c.name[0]}
+                                        </div>
+                                        <div class="text-right">
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Members</p>
+                                            <p class="text-xl font-black">${c.members}</p>
+                                        </div>
+                                    </div>
+                                    <h3 class="text-lg font-black">${c.name}</h3>
+                                    <p class="text-[10px] text-slate-400 font-bold uppercase mb-4">${c.region}</p>
+                                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                                        <span class="text-xs font-bold text-emerald-600">${ZAR.format(c.tithe)}</span>
+                                        <button onclick="actions.softDelete('churches', '${c.id}')" class="w-8 h-8 rounded-lg hover:bg-rose-50 hover:text-rose-600 transition flex items-center justify-center text-slate-400"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+        };
+
+        // --- DATA CRUD & RECYCLE BIN ACTIONS ---
+        const actions = {
+            softDelete(type, id) {
+                if (!confirm(`Move this record to the Recycle Bin?`)) return;
+
+                const list = db[type];
+                const index = list.findIndex(item => item.id === id);
+                if (index !== -1) {
+                    const deletedItem = list.splice(index, 1)[0];
+                    db.trash.push({
+                        id: Date.now(),
+                        type: type,
+                        data: deletedItem
+                    });
+                    sys.log("Soft Deleted", type, deletedItem.name);
+                    ui.notify("Record moved to Recycle Bin", "success");
+                    router.navigate(type);
+                }
+            },
+
+            restore(trashId) {
+                const index = db.trash.findIndex(t => t.id == trashId);
+                if (index !== -1) {
+                    const item = db.trash.splice(index, 1)[0];
+                    db[item.type].push(item.data);
+                    sys.log("Restored", item.type, item.data.name);
+                    ui.notify("Record restored successfully");
+                    router.navigate('trash');
+                }
+            },
+
+            purge(trashId) {
+                if (!confirm("This will permanently delete the record. Continue?")) return;
+                const index = db.trash.findIndex(t => t.id == trashId);
+                if (index !== -1) {
+                    const item = db.trash.splice(index, 1)[0];
+                    sys.log("Permanently Purged", item.type, item.data.name);
+                    ui.notify("Record permanently erased", "error");
+                    router.navigate('trash');
+                }
+            },
+
+            emptyTrash() {
+                if (!confirm("Wipe all records in the Recycle Bin?")) return;
+                db.trash = [];
+                sys.log("Trash Emptied", "System", "Full Purge");
+                ui.notify("Recycle Bin cleared", "error");
+                router.navigate('trash');
+            },
+
+            showAddMember() {
+                const html = `
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Full Name</label>
+                                <input type="text" id="new-m-name" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-cape-blue border-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Church</label>
+                                <select id="new-m-church" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-cape-blue border-none">
+                                    ${db.churches.map(c => `<option>${c.name}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="actions.saveNewMember()" class="w-full py-4 bg-cape-blue text-white rounded-2xl font-bold mt-4 shadow-xl shadow-cape-blue/20">Register Soul</button>
+                    </div>
+                `;
+                ui.showModal("Register New Member", html);
+            },
+
+            saveNewMember() {
+                const name = document.getElementById('new-m-name').value;
+                const church = document.getElementById('new-m-church').value;
+                if (!name) return ui.notify("Name required", "error");
+
+                const newM = {
+                    id: 'M' + Date.now(),
+                    name, church,
+                    status: 'Active',
+                    titheYTD: 0,
+                    phone: '000 000 0000',
+                    lastVisit: new Date().toISOString().split('T')[0]
+                };
+
+                db.members.unshift(newM);
+                sys.log("Created Member", "Membership", name);
+                ui.notify("Member created successfully");
+                ui.closeModal();
+                router.navigate('members');
+            }
+        };
+
+        // --- BOOT ---
+        window.onload = () => sys.init();
+
+    </script>
+</body>
+</html>
